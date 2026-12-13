@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="htmlRoot">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سجل الديون">
+<title id="pageTitle">سجل الديون والأرشيف</title>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #2563eb;
+    --success: #15803d;
+    --danger: #b91c1c;
+    --warning: #b45309;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --border: #cbd5e1;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 40px; }
+  .container { max-width: 940px; margin: auto; }
+  header {
+    background: var(--primary); color: #fff; padding: 15px 18px;
+    border-radius: 14px; margin-bottom: 14px; display: flex;
+    justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+  .stat-box {
+    background: var(--card); padding: 14px; border-radius: 12px;
+    border-inline-start: 4px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .stat-box.debt { border-color: var(--danger); }
+  .stat-box.paid { border-color: var(--success); }
+  .stat-box span { display: block; font-size: 0.85rem; color: #475569; margin-bottom: 6px; }
+  .stat-line { display: flex; justify-content: space-between; gap: 8px; font-size: 1.05rem; font-weight: 700; margin-top: 3px; }
+  .card {
+    background: var(--card); padding: 15px; border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 14px;
+  }
+  .card h2 { margin-top: 0; font-size: 1.08rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .grid-form {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px;
+  }
+  input, select {
+    width: 100%; padding: 11px; border: 1px solid var(--border);
+    border-radius: 10px; font-size: 16px; background: #fff; color: var(--text);
+  }
+  button {
+    padding: 10px 14px; border: none; border-radius: 10px; cursor: pointer;
+    font-weight: 700; font-size: 0.9rem;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-warning { background: var(--warning); color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .toolbar input { flex: 1; min-width: 200px; }
+  .customer-item {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    margin-bottom: 10px; background: #fff;
+  }
+  .customer-header {
+    display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;
+  }
+  .badges-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; }
+  .badge-debt { background: #fee2e2; color: var(--danger); }
+  .badge-settled { background: #dcfce7; color: var(--success); }
+  .amounts {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;
+    margin: 10px 0; background: #f8fafc; padding: 10px 12px; border-radius: 8px; font-size: 0.9rem;
+  }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .history-box {
+    margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+    display: none; overflow-x: auto;
+  }
+  .history-box.open { display: block; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.85rem; }
+  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: start; }
+  th { background: #f1f5f9; }
+  .type-add { color: var(--danger); font-weight: 700; }
+  .type-pay { color: var(--success); font-weight: 700; }
+
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    justify-content: center; align-items: center; padding: 15px; z-index: 100;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: #fff; padding: 20px; border-radius: 14px; width: 100%; max-width: 420px;
+  }
+  .modal-content h3 { margin-top: 0; }
+  .modal-content .field { margin-bottom: 10px; }
+  .modal-content label { display: block; margin-bottom: 4px; font-size: 0.9rem; font-weight: 600; }
+
+  #lockScreen {
+    display: none; position: fixed; inset: 0; background: #0f172a;
+    justify-content: center; align-items: center; padding: 20px; z-index: 999;
+  }
+  #lockScreen.active { display: flex; }
+  .lock-card {
+    background: #fff; padding: 25px; border-radius: 16px; width: 100%; max-width: 360px;
+    text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  }
+  .lock-card h2 { margin-top: 0; color: var(--primary); }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print, .actions, .toolbar, #addSection, header button, #lockScreen { display: none !important; }
+    .customer-item { break-inside: avoid; border: 1px solid #000; }
+    .history-box { display: block !important; }
+    header { background: #eee !important; color: #000 !important; border: 1px solid #000; }
+  }
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div class="lock-card">
+    <h2 id="lockTitle">🔒 التطبيق مقفل</h2>
+    <p id="lockDesc" style="color:#64748b; font-size:0.9rem;">أدخل كلمة المرور لفتح سجل الديون</p>
+    <form onsubmit="unlockApp(event)">
+      <input type="password" id="unlockPassInput" placeholder="كلمة المرور" required style="margin-bottom:12px;">
+      <button type="submit" class="btn-primary" id="unlockBtn" style="width:100%;">دخول</button>
+    </form>
+    <p id="lockError" style="color:var(--danger); font-size:0.85rem; margin-top:8px;"></p>
+  </div>
+</div>
+
+<div class="container">
+  <header>
+    <h1 id="mainTitle">📒 سجل الديون والأرشيف</h1>
+    <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="btn-outline" onclick="toggleLang()" id="langBtn">🌐 English</button>
+      <button class="btn-outline" onclick="openPassModal()" id="passBtn">🔒 الباسورد</button>
+      <button class="btn-outline" onclick="window.print()" id="printBtn">🖨️ طباعة / PDF</button>
+      <button class="btn-outline" onclick="exportData()" id="exportBtn">💾 نسخ احتياطي</button>
+      <button class="btn-outline" onclick="document.getElementById('importFile').click()" id="importBtn">📂 استعادة</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat-box">
+      <span id="statDebtLabel">إجمالي الديون المسجلة</span>
+      <div class="stat-line"><span id="usdLabel1">دولار ($)</span><strong id="totalDebtUsd">$0</strong></div>
+      <div class="stat-line"><span id="lbpLabel1">لبناني (ل.ل)</span><strong id="totalDebtLbp">0 ل.ل</strong></div>
+    </div>
+    <div class="stat-box paid">
+      <span id="statPaidLabel">إجمالي المقبوضات</span>
+      <div class="stat-line"><span id="usdLabel2">دولار ($)</span><strong id="totalPaidUsd" style="color:var(--success)">$0</strong></div>
+      <div class="stat-line"><span id="lbpLabel2">لبناني (ل.ل)</span><strong id="totalPaidLbp" style="color:var(--success)">0 ل.ل</strong></div>
+    </div>
+    <div class="stat-box debt">
+      <span id="statRemLabel">الرصيد المتبقي عند الزبائن</span>
+      <div class="stat-line"><span id="usdLabel3">دولار ($)</span><strong id="totalRemUsd" style="color:var(--danger)">$0</strong></div>
+      <div class="stat-line"><span id="lbpLabel3">لبناني (ل.ل)</span><strong id="totalRemLbp" style="color:var(--danger)">0 ل.ل</strong></div>
+    </div>
+  </div>
+
+  <div class="card" id="addSection">
+    <h2 id="addCardTitle">➕ إضافة زبون / دين جديد</h2>
+    <form id="newCustomerForm" onsubmit="addNewCustomer(event)">
+      <div class="grid-form">
+        <input type="text" id="cName" placeholder="اسم الزبون *" required>
+        <input type="tel" id="cPhone" placeholder="رقم التليفون *" required>
+        <select id="cCurrency">
+          <option value="USD" id="optUsdNew">🇺🇸 دولار ($)</option>
+          <option value="LBP" id="optLbpNew">🇱🇧 لبناني (ل.ل)</option>
+        </select>
+        <input type="number" step="any" id="cDebt" placeholder="المبلغ المطلوب (الدين) *" required min="0.01">
+        <input type="number" step="any" id="cPaid" placeholder="دفعة أولى (اختياري)" min="0">
+      </div>
+      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+        <input type="text" id="cNotes" placeholder="ملاحظات (نوع البضاعة، تفاصيل...)" style="flex:1; min-width:200px;">
+        <button type="submit" class="btn-primary" id="saveCustomerBtn">حفظ الزبون</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="toolbar no-print">
+      <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم أو رقم التليفون..." oninput="renderList()">
+      <select id="filterStatus" onchange="renderList()" style="width:auto;">
+        <option value="all" id="optAll">جميع الزبائن (الأرشيف الكامل)</option>
+        <option value="unpaid" id="optUnpaid">عليهم رصيد متبقي</option>
+        <option value="settled" id="optSettled">مسددين بالكامل</option>
+      </select>
+    </div>
+    <div id="customersList"></div>
+  </div>
+</div>
+
+<div class="modal" id="txModal">
+  <div class="modal-content">
+    <h3 id="modalTitle">تسجيل حركة</h3>
+    <p id="modalCustomerInfo" style="color:#64748b; font-size:0.9rem;"></p>
+    <input type="hidden" id="modalCustomerId">
+    <input type="hidden" id="modalTxType">
+    <div class="field">
+      <label id="modalCurrLabel">العملة:</label>
+      <select id="modalCurrency">
+        <option value="USD" id="optUsdTx">🇺🇸 دولار ($)</option>
+        <option value="LBP" id="optLbpTx">🇱🇧 لبناني (ل.ل)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label id="modalAmtLabel">المبلغ:</label>
+      <input type="number" step="any" id="modalAmount" placeholder="أدخل المبلغ" min="0.01" required>
+    </div>
+    <div class="field">
+      <label id="modalNoteLabel">ملاحظة الحركة:</label>
+      <input type="text" id="modalNote" placeholder="مثلاً: دفعة نقدية / بضاعة إضافية...">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:15px;">
+      <button type="button" class="btn-outline" onclick="closeModal('txModal')" id="txCancelBtn">إلغاء</button>
+      <button type="button" class="btn-primary" id="modalConfirmBtn" onclick="submitTransaction()">تأكيد وحفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="editCustomerModal">
+  <div class="modal-content">
+    <h3 id="editModalTitle">✏️ تعديل بطاقة الزبون</h3>
+    <input type="hidden" id="editCustomerId">
+    <div class="field">
+      <label id="editNameLabel">اسم الزبون:</label>
+      <input type="text" id="editNameInput" required>
+    </div>
+    <div class="field">
+      <label id="editPhoneLabel">رقم التليفون:</label>
+      <input type="tel" id="editPhoneInput" required>
+    </div>
+    <div class="field">
+      <label id="editNotesLabel">ملاحظات البطاقة:</label>
+      <input type="text" id="editNotesInput">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:15px;">
+      <button type="button" class="btn-outline" onclick="closeModal('editCustomerModal')" id="editCancelBtn">إلغاء</button>
+      <button type="button" class="btn-primary" onclick="saveCustomerEdit()" id="editSaveBtn">حفظ التعديل</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="passModal">
+  <div class="modal-content">
+    <h3 id="passModalTitle">🔒 إدارة كلمة المرور</h3>
+    <p id="passStatusText" style="color:#64748b; font-size:0.88rem;"></p>
+    <div class="field" id="currentPassField" style="display:none;">
+      <label id="currPassLabel">كلمة المرور الحالية:</label>
+      <input type="password" id="currentPassInput" placeholder="********">
+    </div>
+    <div class="field">
+      <label id="newPassLabel">كلمة المرور الجديدة (اتركها فارغة لإلغاء القفل):</label>
+      <input type="password" id="newPassInput" placeholder="********">
+    </div>
+    <div class="field">
+      <label id="confirmPassLabel">تأكيد كلمة المرور الجديدة:</label>
+      <input type="password" id="confirmPassInput" placeholder="********">
+    </div>
+    <p id="passMsg" style="font-size:0.85rem; margin:6px 0;"></p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="btn-outline" onclick="closeModal('passModal')" id="passCancelBtn">إغلاق</button>
+      <button type="button" class="btn-primary" onclick="savePasswordSettings()" id="passSaveBtn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'abu_alreem_ios_debt_v3';
+  const LANG_KEY = 'abu_alreem_ios_lang_v3';
+  const PASS_KEY = 'abu_alreem_ios_pass_v3';
+
+  let customers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let lang = localStorage.getItem(LANG_KEY) || 'ar';
+  let savedPass = localStorage.getItem(PASS_KEY) || '';
+
+  const i18n = {
+    ar: {
+      pageTitle: 'سجل الديون والأرشيف',
+      mainTitle: '📒 سجل الديون والأرشيف',
+      langBtn: '🌐 English',
+      passBtn: '🔒 الباسورد',
+      printBtn: '🖨️ طباعة / PDF',
+      exportBtn: '💾 نسخ احتياطي',
+      importBtn: '📂 استعادة',
+      statDebtLabel: 'إجمالي الديون المسجلة',
+      statPaidLabel: 'إجمالي المقبوضات',
+      statRemLabel: 'الرصيد المتبقي عند الزبائن',
+      usdLabel: 'دولار ($)',
+      lbpLabel: 'لبناني (ل.ل)',
+      optUsd: '🇺🇸 دولار ($)',
+      optLbp: '🇱🇧 لبناني (ل.ل)',
+      addCardTitle: '➕ إضافة زبون / دين جديد',
+      cNamePh: 'اسم الزبون *',
+      cPhonePh: 'رقم التليفون *',
+      cDebtPh: 'المبلغ المطلوب (الدين) *',
+      cPaidPh: 'دفعة أولى (اختياري)',
+      cNotesPh: 'ملاحظات (نوع البضاعة، تفاصيل...)',
+      saveCustomerBtn: 'حفظ الزبون',
+      searchPh: '🔍 ابحث بالاسم أو رقم التليفون...',
+      optAll: 'جميع الزبائن (الأرشيف الكامل)',
+      optUnpaid: 'عليهم رصيد متبقي',
+      optSettled: 'مسددين بالكامل',
+      noRecords: 'لا توجد سجلات مطابقة.',
+      settledBadge: '✅ مسدد بالكامل',
+      remBadgePrefix: '⏳ متبقي: ',
+      totalDebt: 'إجمالي الديون:',
+      totalPaid: 'إجمالي المدفوع:',
+      remBalance: 'الرصيد الباقي:',
+      payBtn: '💵 تسجيل دفعة',
+      addDebtBtn: '➕ دين جديد',
+      editCardBtn: '✏️ تعديل البيانات',
+      historyBtnPrefix: '📜 كشف الحركات (',
+      historyTitle: 'سجل الحركات المؤرشف:',
+      thDate: 'التاريخ والوقت',
+      thType: 'النوع',
+      thCurrency: 'العملة',
+      thAmount: 'المبلغ',
+      thNote: 'الملاحظة',
+      typeDebt: 'دين (+)',
+      typePay: 'دفعة (-)',
+      currUsdShort: '$',
+      currLbpShort: 'ل.ل',
+      defaultDebtNote: 'دين أساسي',
+      defaultFirstPayNote: 'دفعة أولى عند التسجيل',
+      defaultAddDebtNote: 'دين إضافي',
+      defaultPayNote: 'دفعة على الحساب',
+      modalPayTitle: '💵 تسجيل دفعة من الزبون',
+      modalDebtTitle: '➕ إضافة دين جديد للزبون',
+      modalCustInfo: (name, remUsd, remLbp) => `الزبون: ${name} | متبقي: ${remUsd} | ${remLbp}`,
+      modalCurrLabel: 'العملة:',
+      modalAmtLabel: 'المبلغ:',
+      modalAmtPh: 'أدخل المبلغ',
+      modalNoteLabel: 'ملاحظة الحركة:',
+      modalNotePh: 'مثلاً: دفعة نقدية / بضاعة إضافية...',
+      cancel: 'إلغاء',
+      close: 'إغلاق',
+      confirmSave: 'تأكيد وحفظ',
+      invalidAmt: 'الرجاء إدخال مبلغ صحيح أكبر من صفر',
+      editModalTitle: '✏️ تعديل بطاقة الزبون',
+      editNameLabel: 'اسم الزبون:',
+      editPhoneLabel: 'رقم التليفون:',
+      editNotesLabel: 'ملاحظات البطاقة:',
+      editSaveBtn: 'حفظ التعديل',
+      fillNamePhone: 'الرجاء إدخال الاسم ورقم التليفون',
+      lockTitle: '🔒 التطبيق مقفل',
+      lockDesc: 'أدخل كلمة المرور لفتح سجل الديون',
+      unlockPh: 'كلمة المرور',
+      unlockBtn: 'دخول',
+      wrongPass: 'كلمة المرور غير صحيحة',
+      passModalTitle: '🔒 إدارة كلمة المرور',
+      passActiveMsg: 'الحالة: يوجد كلمة مرور مفعّلة حالياً.',
+      passInactiveMsg: 'الحالة: لا يوجد كلمة مرور مفعّلة حالياً.',
+      currPassLabel: 'كلمة المرور الحالية:',
+      newPassLabel: 'كلمة المرور الجديدة (اتركها فارغة لإلغاء القفل):',
+      confirmPassLabel: 'تأكيد كلمة المرور الجديدة:',
+      passSaveBtn: 'حفظ',
+      currPassWrong: 'كلمة المرور الحالية غير صحيحة',
+      passMismatch: 'كلمتا المرور غير متطابقتين',
+      passSaved: 'تم حفظ كلمة المرور بنجاح',
+      passRemoved: 'تم إلغاء كلمة المرور بنجاح',
+      importSuccess: 'تمت استعادة الأرشيف بنجاح!',
+      invalidFile: 'ملف غير صالح.',
+      readError: 'خطأ في قراءة الملف.'
+    },
+    en: {
+      pageTitle: 'Debt Ledger & Archive',
+      mainTitle: '📒 Debt Ledger & Archive',
+      langBtn: '🌐 عربي',
+      passBtn: '🔒 Password',
+      printBtn: '🖨️ Print / PDF',
+      exportBtn: '💾 Backup',
+      importBtn: '📂 Restore',
+      statDebtLabel: 'Total Recorded Debt',
+      statPaidLabel: 'Total Collected',
+      statRemLabel: 'Remaining Balance',
+      usdLabel: 'USD ($)',
+      lbpLabel: 'LBP (L.L)',
+      optUsd: '🇺🇸 USD ($)',
+      optLbp: '🇱🇧 LBP (L.L)',
+      addCardTitle: '➕ Add Customer / New Debt',
+      cNamePh: 'Customer Name *',
+      cPhonePh: 'Phone Number *',
+      cDebtPh: 'Debt Amount *',
+      cPaidPh: 'Initial Payment (Optional)',
+      cNotesPh: 'Notes (items, details...)',
+      saveCustomerBtn: 'Save Customer',
+      searchPh: '🔍 Search by name or phone number...',
+      optAll: 'All Customers (Full Archive)',
+      optUnpaid: 'With Remaining Balance',
+      optSettled: 'Fully Settled',
+      noRecords: 'No matching records found.',
+      settledBadge: '✅ Fully Settled',
+      remBadgePrefix: '⏳ Remaining: ',
+      totalDebt: 'Total Debt:',
+      totalPaid: 'Total Paid:',
+      remBalance: 'Remaining:',
+      payBtn: '💵 Record Payment',
+      addDebtBtn: '➕ Add Debt',
+      editCardBtn: '✏️ Edit Profile',
+      historyBtnPrefix: '📜 History (',
+      historyTitle: 'Archived Transactions:',
+      thDate: 'Date & Time',
+      thType: 'Type',
+      thCurrency: 'Currency',
+      thAmount: 'Amount',
+      thNote: 'Note',
+      typeDebt: 'Debt (+)',
+      typePay: 'Payment (-)',
+      currUsdShort: '$',
+      currLbpShort: 'L.L',
+      defaultDebtNote: 'Initial debt',
+      defaultFirstPayNote: 'Initial payment on registration',
+      defaultAddDebtNote: 'Additional debt',
+      defaultPayNote: 'Account payment',
+      modalPayTitle: '💵 Record Customer Payment',
+      modalDebtTitle: '➕ Add New Debt to Customer',
+      modalCustInfo: (name, remUsd, remLbp) => `Customer: ${name} | Remaining: ${remUsd} | ${remLbp}`,
+      modalCurrLabel: 'Currency:',
+      modalAmtLabel: 'Amount:',
+      modalAmtPh: 'Enter amount',
+      modalNoteLabel: 'Transaction Note:',
+      modalNotePh: 'e.g. Cash payment / extra items...',
+      cancel: 'Cancel',
+      close: 'Close',
+      confirmSave: 'Confirm & Save',
+      invalidAmt: 'Please enter a valid amount greater than zero',
+      editModalTitle: '✏️ Edit Customer Profile',
+      editNameLabel: 'Customer Name:',
+      editPhoneLabel: 'Phone Number:',
+      editNotesLabel: 'Profile Notes:',
+      editSaveBtn: 'Save Changes',
+      fillNamePhone: 'Please enter both name and phone number',
+      lockTitle: '🔒 App Locked',
+      lockDesc: 'Enter your password to open the debt ledger',
+      unlockPh: 'Password',
+      unlockBtn: 'Unlock',
+      wrongPass: 'Incorrect password',
+      passModalTitle: '🔒 Password Settings',
+      passActiveMsg: 'Status: Password lock is currently enabled.',
+      passInactiveMsg: 'Status: No password is currently set.',
+      currPassLabel: 'Current Password:',
+      newPassLabel: 'New Password (leave empty to disable lock):',
+      confirmPassLabel: 'Confirm New Password:',
+      passSaveBtn: 'Save',
+      currPassWrong: 'Current password is incorrect',
+      passMismatch: 'New passwords do not match',
+      passSaved: 'Password saved successfully',
+      passRemoved: 'Password removed successfully',
+      importSuccess: 'Archive restored successfully!',
+      invalidFile: 'Invalid file format.',
+      readError: 'Error reading file.'
+    }
+  };
+
+  function t(key) { return i18n[lang][key]; }
+
+  function formatMoney(amount, currency) {
+    const num = Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (currency === 'LBP') {
+      return `${num} ${t('currLbpShort')}`;
+    }
+    return `$${num}`;
+  }
+
+  function applyLang() {
+    const root = document.getElementById('htmlRoot');
+    root.lang = lang;
+    root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+    document.getElementById('pageTitle').innerText = t('pageTitle');
+    document.getElementById('mainTitle').innerText = t('mainTitle');
+    document.getElementById('langBtn').innerText = t('langBtn');
+    document.getElementById('passBtn').innerText = t('passBtn');
+    document.getElementById('printBtn').innerText = t('printBtn');
+    document.getElementById('exportBtn').innerText = t('exportBtn');
+    document.getElementById('importBtn').innerText = t('importBtn');
+
+    document.getElementById('statDebtLabel').innerText = t('statDebtLabel');
+    document.getElementById('statPaidLabel').innerText = t('statPaidLabel');
+    document.getElementById('statRemLabel').innerText = t('statRemLabel');
+
+    ['1', '2', '3'].forEach(idx => {
+      document.getElementById('usdLabel' + idx).innerText = t('usdLabel');
+      document.getElementById('lbpLabel' + idx).innerText = t('lbpLabel');
+    });
+
+    document.getElementById('optUsdNew').innerText = t('optUsd');
+    document.getElementById('optLbpNew').innerText = t('optLbp');
+    document.getElementById('optUsdTx').innerText = t('optUsd');
+    document.getElementById('optLbpTx').innerText = t('optLbp');
+
+    document.getElementById('addCardTitle').innerText = t('addCardTitle');
+    document.getElementById('cName').placeholder = t('cNamePh');
+    document.getElementById('cPhone').placeholder = t('cPhonePh');
+    document.getElementById('cDebt').placeholder = t('cDebtPh');
+    document.getElementById('cPaid').placeholder = t('cPaidPh');
+    document.getElementById('cNotes').placeholder = t('cNotesPh');
+    document.getElementById('saveCustomerBtn').innerText = t('saveCustomerBtn');
+
+    document.getElementById('searchInput').placeholder = t('searchPh');
+    document.getElementById('optAll').innerText = t('optAll');
+    document.getElementById('optUnpaid').innerText = t('optUnpaid');
+    document.getElementById('optSettled').innerText = t('optSettled');
+
+    document.getElementById('modalCurrLabel').innerText = t('modalCurrLabel');
+    document.getElementById('modalAmtLabel').innerText = t('modalAmtLabel');
+    document.getElementById('modalAmount').placeholder = t('modalAmtPh');
+    document.getElementById('modalNoteLabel').innerText = t('modalNoteLabel');
+    document.getElementById('modalNote').placeholder = t('modalNotePh');
+    document.getElementById('txCancelBtn').innerText = t('cancel');
+    document.getElementById('modalConfirmBtn').innerText = t('confirmSave');
+
+    document.getElementById('editModalTitle').innerText = t('editModalTitle');
+    document.getElementById('editNameLabel').innerText = t('editNameLabel');
+    document.getElementById('editPhoneLabel').innerText = t('editPhoneLabel');
+    document.getElementById('editNotesLabel').innerText = t('editNotesLabel');
+    document.getElementById('editCancelBtn').innerText = t('cancel');
+    document.getElementById('editSaveBtn').innerText = t('editSaveBtn');
+
+    document.getElementById('lockTitle').innerText = t('lockTitle');
+    document.getElementById('lockDesc').innerText = t('lockDesc');
+    document.getElementById('unlockPassInput').placeholder = t('unlockPh');
+    document.getElementById('unlockBtn').innerText = t('unlockBtn');
+
+    document.getElementById('passModalTitle').innerText = t('passModalTitle');
+    document.getElementById('currPassLabel').innerText = t('currPassLabel');
+    document.getElementById('newPassLabel').innerText = t('newPassLabel');
+    document.getElementById('confirmPassLabel').innerText = t('confirmPassLabel');
+    document.getElementById('passCancelBtn').innerText = t('close');
+    document.getElementById('passSaveBtn').innerText = t('passSaveBtn');
+
+    renderList();
+  }
+
+  function toggleLang() {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    localStorage.setItem(LANG_KEY, lang);
+    applyLang();
+  }
+
+  function checkInitialLock() {
+    if (savedPass) {
+      document.getElementById('lockScreen').classList.add('active');
+      document.getElementById('unlockPassInput').focus();
+    }
+  }
+
+  function unlockApp(e) {
+    e.preventDefault();
+    const inputVal = document.getElementById('unlockPassInput').value;
+    if (inputVal === savedPass) {
+      document.getElementById('lockScreen').classList.remove('active');
+      document.getElementById('unlockPassInput').value = '';
+      document.getElementById('lockError').innerText = '';
+    } else {
+      document.getElementById('lockError').innerText = t('wrongPass');
+    }
+  }
+
+  function openPassModal() {
+    document.getElementById('currentPassInput').value = '';
+    document.getElementById('newPassInput').value = '';
+    document.getElementById('confirmPassInput').value = '';
+    document.getElementById('passMsg').innerText = '';
+
+    const currField = document.getElementById('currentPassField');
+    const statusEl = document.getElementById('passStatusText');
+    if (savedPass) {
+      currField.style.display = 'block';
+      statusEl.innerText = t('passActiveMsg');
+    } else {
+      currField.style.display = 'none';
+      statusEl.innerText = t('passInactiveMsg');
+    }
+    document.getElementById('passModal').classList.add('active');
+  }
+
+  function savePasswordSettings() {
+    const currVal = document.getElementById('currentPassInput').value;
+    const newVal = document.getElementById('newPassInput').value;
+    const confVal = document.getElementById('confirmPassInput').value;
+    const msgEl = document.getElementById('passMsg');
+
+    if (savedPass && currVal !== savedPass) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = t('currPassWrong');
+      return;
+    }
+    if (newVal !== confVal) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = t('passMismatch');
+      return;
+    }
+
+    savedPass = newVal;
+    if (savedPass) {
+      localStorage.setItem(PASS_KEY, savedPass);
+      msgEl.style.color = 'var(--success)';
+      msgEl.innerText = t('passSaved');
+    } else {
+      localStorage.removeItem(PASS_KEY);
+      msgEl.style.color = 'var(--success)';
+      msgEl.innerText = t('passRemoved');
+    }
+    setTimeout(() => closeModal('passModal'), 700);
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customers));
+    renderList();
+  }
+
+  function formatDate(isoStr) {
+    const d = new Date(isoStr);
+    const locale = lang === 'ar' ? 'ar-LB' : 'en-GB';
+    return d.toLocaleDateString(locale) + ' ' + d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addNewCustomer(e) {
+    e.preventDefault();
+    const name = document.getElementById('cName').value.trim();
+    const phone = document.getElementById('cPhone').value.trim();
+    const currency = document.getElementById('cCurrency').value || 'USD';
+    const debt = parseFloat(document.getElementById('cDebt').value) || 0;
+    const paid = parseFloat(document.getElementById('cPaid').value) || 0;
+    const notes = document.getElementById('cNotes').value.trim();
+
+    const now = new Date().toISOString();
+    const transactions = [
+      { id: Date.now(), type: 'debt', currency, amount: debt, note: notes || t('defaultDebtNote'), date: now }
+    ];
+    if (paid > 0) {
+      transactions.push({ id: Date.now() + 1, type: 'payment', currency, amount: paid, note: t('defaultFirstPayNote'), date: now });
+    }
+
+    customers.unshift({
+      id: Date.now().toString(),
+      name, phone, notes, createdAt: now, transactions
+    });
+    saveData();
+    e.target.reset();
+    document.getElementById('cCurrency').value = currency;
+  }
+
+  function openEditCustomerModal(customerId) {
+    const c = customers.find(x => x.id === customerId);
+    if (!c) return;
+    document.getElementById('editCustomerId').value = c.id;
+    document.getElementById('editNameInput').value = c.name;
+    document.getElementById('editPhoneInput').value = c.phone;
+    document.getElementById('editNotesInput').value = c.notes || '';
+    document.getElementById('editCustomerModal').classList.add('active');
+    document.getElementById('editNameInput').focus();
+  }
+
+  function saveCustomerEdit() {
+    const id = document.getElementById('editCustomerId').value;
+    const name = document.getElementById('editNameInput').value.trim();
+    const phone = document.getElementById('editPhoneInput').value.trim();
+    const notes = document.getElementById('editNotesInput').value.trim();
+
+    if (!name || !phone) {
+      alert(t('fillNamePhone'));
+      return;
+    }
+    const c = customers.find(x => x.id === id);
+    if (!c) return;
+    c.name = name;
+    c.phone = phone;
+    c.notes = notes;
+    saveData();
+    closeModal('editCustomerModal');
+  }
+
+  function calcCustomerTotals(c) {
+    let debtUsd = 0, paidUsd = 0, debtLbp = 0, paidLbp = 0;
+    c.transactions.forEach(tr => {
+      const curr = tr.currency || 'USD';
+      if (curr === 'LBP') {
+        if (tr.type === 'debt') debtLbp += tr.amount;
+        if (tr.type === 'payment') paidLbp += tr.amount;
+      } else {
+        if (tr.type === 'debt') debtUsd += tr.amount;
+        if (tr.type === 'payment') paidUsd += tr.amount;
+      }
+    });
+    const remUsd = debtUsd - paidUsd;
+    const remLbp = debtLbp - paidLbp;
+    const hasRemaining = remUsd > 0 || remLbp > 0;
+    return { debtUsd, paidUsd, remUsd, debtLbp, paidLbp, remLbp, hasRemaining };
+  }
+
+  function openModal(customerId, type) {
+    const c = customers.find(x => x.id === customerId);
+    if (!c) return;
+    const totals = calcCustomerTotals(c);
+    const defaultCurr = totals.remUsd > 0 ? 'USD' : (totals.remLbp > 0 ? 'LBP' : 'USD');
+
+    document.getElementById('modalCustomerId').value = customerId;
+    document.getElementById('modalTxType').value = type;
+    document.getElementById('modalCurrency').value = defaultCurr;
+    document.getElementById('modalAmount').value = '';
+    document.getElementById('modalNote').value = '';
+
+    if (type === 'payment') {
+      document.getElementById('modalTitle').innerText = t('modalPayTitle');
+      document.getElementById('modalConfirmBtn').className = 'btn-success';
+    } else {
+      document.getElementById('modalTitle').innerText = t('modalDebtTitle');
+      document.getElementById('modalConfirmBtn').className = 'btn-danger';
+    }
+    document.getElementById('modalCustomerInfo').innerText = t('modalCustInfo')(
+      c.name,
+      formatMoney(totals.remUsd, 'USD'),
+      formatMoney(totals.remLbp, 'LBP')
+    );
+    document.getElementById('txModal').classList.add('active');
+    document.getElementById('modalAmount').focus();
+  }
+
+  function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+  }
+
+  function submitTransaction() {
+    const id = document.getElementById('modalCustomerId').value;
+    const type = document.getElementById('modalTxType').value;
+    const currency = document.getElementById('modalCurrency').value || 'USD';
+    const amount = parseFloat(document.getElementById('modalAmount').value);
+    const note = document.getElementById('modalNote').value.trim();
+
+    if (!amount || amount <= 0) {
+      alert(t('invalidAmt'));
+      return;
+    }
+    const c = customers.find(x => x.id === id);
+    if (!c) return;
+
+    c.transactions.push({
+      id: Date.now(),
+      type,
+      currency,
+      amount,
+      note: note || (type === 'payment' ? t('defaultPayNote') : t('defaultAddDebtNote')),
+      date: new Date().toISOString()
+    });
+    saveData();
+    closeModal('txModal');
+  }
+
+  function toggleHistory(id) {
+    const el = document.getElementById('hist-' + id);
+    if (el) el.classList.toggle('open');
+  }
+
+  function renderList() {
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    const filter = document.getElementById('filterStatus').value;
+    const listEl = document.getElementById('customersList');
+
+    let gDebtUsd = 0, gPaidUsd = 0, gRemUsd = 0;
+    let gDebtLbp = 0, gPaidLbp = 0, gRemLbp = 0;
+
+    customers.forEach(c => {
+      const totals = calcCustomerTotals(c);
+      gDebtUsd += totals.debtUsd;
+      gPaidUsd += totals.paidUsd;
+      gRemUsd += totals.remUsd;
+      gDebtLbp += totals.debtLbp;
+      gPaidLbp += totals.paidLbp;
+      gRemLbp += totals.remLbp;
+    });
+
+    document.getElementById('totalDebtUsd').innerText = formatMoney(gDebtUsd, 'USD');
+    document.getElementById('totalDebtLbp').innerText = formatMoney(gDebtLbp, 'LBP');
+    document.getElementById('totalPaidUsd').innerText = formatMoney(gPaidUsd, 'USD');
+    document.getElementById('totalPaidLbp').innerText = formatMoney(gPaidLbp, 'LBP');
+    document.getElementById('totalRemUsd').innerText = formatMoney(gRemUsd, 'USD');
+    document.getElementById('totalRemLbp').innerText = formatMoney(gRemLbp, 'LBP');
+
+    const filtered = customers.filter(c => {
+      const matchText = c.name.toLowerCase().includes(query) || c.phone.toLowerCase().includes(query);
+      if (!matchText) return false;
+      const { hasRemaining } = calcCustomerTotals(c);
+      if (filter === 'unpaid') return hasRemaining;
+      if (filter === 'settled') return !hasRemaining;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<p style="text-align:center; color:#64748b;">${t('noRecords')}</p>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(c => {
+      const { debtUsd, paidUsd, remUsd, debtLbp, paidLbp, remLbp, hasRemaining } = calcCustomerTotals(c);
+
+      let badgesHtml = '';
+      if (!hasRemaining) {
+        badgesHtml = `<span class="badge badge-settled">${t('settledBadge')}</span>`;
+      } else {
+        if (remUsd > 0) badgesHtml += `<span class="badge badge-debt">${t('remBadgePrefix')}${formatMoney(remUsd, 'USD')}</span>`;
+        if (remLbp > 0) badgesHtml += `<span class="badge badge-debt">${t('remBadgePrefix')}${formatMoney(remLbp, 'LBP')}</span>`;
+      }
+
+      const rows = c.transactions.map(tr => {
+        const curr = tr.currency || 'USD';
+        return `
+          <tr>
+            <td>${formatDate(tr.date)}</td>
+            <td class="${tr.type === 'debt' ? 'type-add' : 'type-pay'}">
+              ${tr.type === 'debt' ? t('typeDebt') : t('typePay')}
+            </td>
+            <td>${curr === 'LBP' ? t('lbpLabel') : t('usdLabel')}</td>
+            <td><strong>${formatMoney(tr.amount, curr)}</strong></td>
+            <td>${tr.note}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="customer-item">
+          <div class="customer-header">
+            <div>
+              <strong style="font-size:1.1rem;">${c.name}</strong>
+              <span style="color:#475569; margin-inline-start:8px;">📞 ${c.phone}</span>
+              ${c.notes ? `<div style="font-size:0.85rem; color:#64748b; margin-top:3px;">📝 ${c.notes}</div>` : ''}
+            </div>
+            <div class="badges-wrap">${badgesHtml}</div>
+          </div>
+
+          <div class="amounts">
+            <div>
+              <strong>${t('totalDebt')}</strong>
+              <div>${formatMoney(debtUsd, 'USD')} | ${formatMoney(debtLbp, 'LBP')}</div>
+            </div>
+            <div>
+              <strong style="color:var(--success)">${t('totalPaid')}</strong>
+              <div>${formatMoney(paidUsd, 'USD')} | ${formatMoney(paidLbp, 'LBP')}</div>
+            </div>
+            <div>
+              <strong style="color:${hasRemaining ? 'var(--danger)' : 'var(--success)'}">${t('remBalance')}</strong>
+              <div>${formatMoney(remUsd, 'USD')} | ${formatMoney(remLbp, 'LBP')}</div>
+            </div>
+          </div>
+
+          <div class="actions no-print">
+            <button class="btn-success" onclick="openModal('${c.id}', 'payment')">${t('payBtn')}</button>
+            <button class="btn-danger" onclick="openModal('${c.id}', 'debt')">${t('addDebtBtn')}</button>
+            <button class="btn-warning" onclick="openEditCustomerModal('${c.id}')">${t('editCardBtn')}</button>
+            <button class="btn-outline" onclick="toggleHistory('${c.id}')">${t('historyBtnPrefix')}${c.transactions.length})</button>
+          </div>
+
+          <div class="history-box" id="hist-${c.id}">
+            <strong>${t('historyTitle')}</strong>
+            <table>
+              <thead>
+                <tr>
+                  <th>${t('thDate')}</th>
+                  <th>${t('thType')}</th>
+                  <th>${t('thCurrency')}</th>
+                  <th>${t('thAmount')}</th>
+                  <th>${t('thNote')}</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function exportData() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(customers, null, 2));
+    const dl = document.createElement('a');
+    dl.setAttribute("href", dataStr);
+    dl.setAttribute("download", "iphone_debt_backup_" + new Date().toISOString().slice(0,10) + ".json");
+    document.body.appendChild(dl);
+    dl.click();
+    dl.remove();
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (Array.isArray(imported)) {
+          customers = imported;
+          saveData();
+          alert(t('importSuccess'));
+        } else {
+          alert(t('invalidFile'));
+        }
+      } catch (err) {
+        alert(t('readError'));
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  applyLang();
+  checkInitialLock();
+</script>
+</body>
+</html>

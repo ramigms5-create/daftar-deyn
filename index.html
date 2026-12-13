@@ -24,10 +24,16 @@
   .container { max-width: 940px; margin: auto; }
   header {
     background: var(--primary); color: #fff; padding: 15px 18px;
-    border-radius: 14px; margin-bottom: 14px; display: flex;
+    border-radius: 14px; margin-bottom: 10px; display: flex;
     justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
   }
   header h1 { margin: 0; font-size: 1.25rem; }
+  .sync-bar {
+    background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 14px; margin-bottom: 14px; font-size: 0.85rem; color: #334155;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  .sync-status { font-weight: 700; }
   .stats {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 10px; margin-bottom: 14px;
@@ -52,9 +58,10 @@
     width: 100%; padding: 11px; border: 1px solid var(--border);
     border-radius: 10px; font-size: 16px; background: #fff; color: var(--text);
   }
+  input[type="checkbox"] { width: auto; transform: scale(1.2); margin-inline-end: 8px; cursor: pointer; }
   button {
     padding: 10px 14px; border: none; border-radius: 10px; cursor: pointer;
-    font-weight: 700; font-size: 0.9rem;
+    font-weight: 700; font-size: 0.9rem; touch-action: manipulation;
   }
   .btn-primary { background: var(--primary); color: #fff; }
   .btn-success { background: var(--success); color: #fff; }
@@ -92,19 +99,23 @@
 
   .modal {
     display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
-    justify-content: center; align-items: center; padding: 15px; z-index: 100;
+    justify-content: center; align-items: center; padding: 15px; z-index: 1000; overflow-y: auto;
   }
   .modal.active { display: flex; }
   .modal-content {
-    background: #fff; padding: 20px; border-radius: 14px; width: 100%; max-width: 420px;
+    background: #fff; padding: 20px; border-radius: 14px; width: 100%; max-width: 450px;
+    max-height: 90vh; overflow-y: auto;
   }
   .modal-content h3 { margin-top: 0; }
   .modal-content .field { margin-bottom: 10px; }
   .modal-content label { display: block; margin-bottom: 4px; font-size: 0.9rem; font-weight: 600; }
+  .checkbox-row { display: flex; align-items: center; padding: 8px 0; }
+  .checkbox-row label { margin: 0; cursor: pointer; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
 
   #lockScreen {
     display: none; position: fixed; inset: 0; background: #0f172a;
-    justify-content: center; align-items: center; padding: 20px; z-index: 999;
+    justify-content: center; align-items: center; padding: 20px; z-index: 2000;
   }
   #lockScreen.active { display: flex; }
   .lock-card {
@@ -115,7 +126,7 @@
 
   @media print {
     body { background: #fff; padding: 0; }
-    .no-print, .actions, .toolbar, #addSection, header button, #lockScreen { display: none !important; }
+    .no-print, .sync-bar, .actions, .toolbar, #addSection, header button, #lockScreen { display: none !important; }
     .customer-item { break-inside: avoid; border: 1px solid #000; }
     .history-box { display: block !important; }
     header { background: #eee !important; color: #000 !important; border: 1px solid #000; }
@@ -140,14 +151,23 @@
   <header>
     <h1 id="mainTitle">📒 سجل الديون والأرشيف</h1>
     <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
-      <button class="btn-outline" onclick="toggleLang()" id="langBtn">🌐 English</button>
-      <button class="btn-outline" onclick="openPassModal()" id="passBtn">🔒 الباسورد</button>
-      <button class="btn-outline" onclick="window.print()" id="printBtn">🖨️ طباعة / PDF</button>
-      <button class="btn-outline" onclick="exportData()" id="exportBtn">💾 نسخ احتياطي</button>
-      <button class="btn-outline" onclick="document.getElementById('importFile').click()" id="importBtn">📂 استعادة</button>
+      <button type="button" class="btn-outline" onclick="toggleLang()" id="langBtn">🌐 English</button>
+      <button type="button" class="btn-outline" onclick="openPassModal()" id="passBtn">🔒 الباسورد</button>
+      <button type="button" class="btn-outline" onclick="window.print()" id="printBtn">🖨️ طباعة / PDF</button>
+      <button type="button" class="btn-outline" onclick="exportData()" id="exportBtn">💾 نسخ احتياطي</button>
+      <button type="button" class="btn-outline" onclick="openEmailSettingsModal()" id="emailSettingsBtn">📧 إعدادات الإيميل</button>
+      <button type="button" class="btn-outline" onclick="document.getElementById('importFile').click()" id="importBtn">📂 استعادة</button>
       <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
     </div>
   </header>
+
+  <div class="sync-bar no-print">
+    <div>
+      <span id="syncPrefix">حالة باك أب الإيميل:</span>
+      <span class="sync-status" id="syncStatusText">غير مفعّل</span>
+    </div>
+    <button type="button" class="btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="openEmailSettingsModal()" id="syncConfigQuickBtn">⚙️ تعديل الإيميل</button>
+  </div>
 
   <div class="stats">
     <div class="stat-box">
@@ -200,7 +220,7 @@
   </div>
 </div>
 
-<div class="modal" id="txModal">
+<div class="modal" id="txModal" onclick="handleBackdropClick(event, 'txModal')">
   <div class="modal-content">
     <h3 id="modalTitle">تسجيل حركة</h3>
     <p id="modalCustomerInfo" style="color:#64748b; font-size:0.9rem;"></p>
@@ -221,14 +241,14 @@
       <label id="modalNoteLabel">ملاحظة الحركة:</label>
       <input type="text" id="modalNote" placeholder="مثلاً: دفعة نقدية / بضاعة إضافية...">
     </div>
-    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:15px;">
+    <div class="modal-actions">
       <button type="button" class="btn-outline" onclick="closeModal('txModal')" id="txCancelBtn">إلغاء</button>
       <button type="button" class="btn-primary" id="modalConfirmBtn" onclick="submitTransaction()">تأكيد وحفظ</button>
     </div>
   </div>
 </div>
 
-<div class="modal" id="editCustomerModal">
+<div class="modal" id="editCustomerModal" onclick="handleBackdropClick(event, 'editCustomerModal')">
   <div class="modal-content">
     <h3 id="editModalTitle">✏️ تعديل بطاقة الزبون</h3>
     <input type="hidden" id="editCustomerId">
@@ -244,14 +264,49 @@
       <label id="editNotesLabel">ملاحظات البطاقة:</label>
       <input type="text" id="editNotesInput">
     </div>
-    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:15px;">
+    <div class="modal-actions">
       <button type="button" class="btn-outline" onclick="closeModal('editCustomerModal')" id="editCancelBtn">إلغاء</button>
       <button type="button" class="btn-primary" onclick="saveCustomerEdit()" id="editSaveBtn">حفظ التعديل</button>
     </div>
   </div>
 </div>
 
-<div class="modal" id="passModal">
+<div class="modal" id="emailSettingsModal" onclick="handleBackdropClick(event, 'emailSettingsModal')">
+  <div class="modal-content">
+    <h3 id="emailSettingsTitle">📧 إعدادات الباك أب التلقائي للإيميل</h3>
+    <p id="emailSettingsDesc" style="color:#64748b; font-size:0.85rem; margin-top:0;">
+      اختياري بالكامل: يمكنك تغيير الإيميل أو إيقاف الإرسال التلقائي بأي وقت.
+    </p>
+    <div class="field checkbox-row">
+      <input type="checkbox" id="autoEmailEnabledInput">
+      <label for="autoEmailEnabledInput" id="autoEmailLabel">تفعيل الرفع التلقائي على الإيميل عند كل حفظ</label>
+    </div>
+    <div class="field">
+      <label id="emailAddrLabel">البريد الإلكتروني المستلم:</label>
+      <input type="email" id="backupEmailInput" placeholder="name@example.com">
+    </div>
+    <div class="field">
+      <label id="ejsPublicKeyLabel">EmailJS Public Key:</label>
+      <input type="text" id="ejsPublicKeyInput" placeholder="مثال: user_xxxxxxxxxxxx">
+    </div>
+    <div class="field">
+      <label id="ejsServiceIdLabel">EmailJS Service ID:</label>
+      <input type="text" id="ejsServiceIdInput" placeholder="مثال: service_xxxxxxx">
+    </div>
+    <div class="field">
+      <label id="ejsTemplateIdLabel">EmailJS Template ID:</label>
+      <input type="text" id="ejsTemplateIdInput" placeholder="مثال: template_xxxxxxx">
+    </div>
+    <p id="emailSettingsMsg" style="font-size:0.85rem; margin:6px 0;"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-outline" onclick="sendManualEmailNow()" id="sendNowBtn">📤 إرسال الآن</button>
+      <button type="button" class="btn-outline" onclick="closeModal('emailSettingsModal')" id="emailCancelBtn">إغلاق</button>
+      <button type="button" class="btn-primary" onclick="saveEmailSettings()" id="emailSaveBtn">حفظ الإعدادات</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="passModal" onclick="handleBackdropClick(event, 'passModal')">
   <div class="modal-content">
     <h3 id="passModalTitle">🔒 إدارة كلمة المرور</h3>
     <p id="passStatusText" style="color:#64748b; font-size:0.88rem;"></p>
@@ -268,7 +323,7 @@
       <input type="password" id="confirmPassInput" placeholder="********">
     </div>
     <p id="passMsg" style="font-size:0.85rem; margin:6px 0;"></p>
-    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+    <div class="modal-actions">
       <button type="button" class="btn-outline" onclick="closeModal('passModal')" id="passCancelBtn">إغلاق</button>
       <button type="button" class="btn-primary" onclick="savePasswordSettings()" id="passSaveBtn">حفظ</button>
     </div>
@@ -279,10 +334,23 @@
   const STORAGE_KEY = 'abu_alreem_ios_debt_v3';
   const LANG_KEY = 'abu_alreem_ios_lang_v3';
   const PASS_KEY = 'abu_alreem_ios_pass_v3';
+  const EMAIL_CFG_KEY = 'abu_alreem_ios_email_cfg_v4';
 
-  let customers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let customers = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
   let lang = localStorage.getItem(LANG_KEY) || 'ar';
   let savedPass = localStorage.getItem(PASS_KEY) || '';
+  let emailCfg = Object.assign({
+    enabled: false,
+    email: '',
+    publicKey: '',
+    serviceId: '',
+    templateId: '',
+    lastSentAt: ''
+  }, JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}'));
+
+  let autoSyncTimer = null;
+  let currentSyncState = 'idle';
+  const openHistoryIds = new Set();
 
   const i18n = {
     ar: {
@@ -292,6 +360,15 @@
       passBtn: '🔒 الباسورد',
       printBtn: '🖨️ طباعة / PDF',
       exportBtn: '💾 نسخ احتياطي',
+      emailSettingsBtn: '📧 إعدادات الإيميل',
+      syncPrefix: 'حالة باك أب الإيميل:',
+      syncConfigQuickBtn: '⚙️ تعديل الإيميل',
+      syncDisabled: 'غير مفعّل (اختياري)',
+      syncPending: 'بانتظار رفع التعديل...',
+      syncSending: 'جاري رفع الباك أب للإيميل...',
+      syncSuccessPrefix: 'تم الرفع للإيميل: ',
+      syncError: 'فشل الرفع للإيميل (تحقق من الإعدادات والنت)',
+      syncMissingKeys: 'مفاتيح EmailJS غير مكتملة',
       importBtn: '📂 استعادة',
       statDebtLabel: 'إجمالي الديون المسجلة',
       statPaidLabel: 'إجمالي المقبوضات',
@@ -337,7 +414,7 @@
       defaultPayNote: 'دفعة على الحساب',
       modalPayTitle: '💵 تسجيل دفعة من الزبون',
       modalDebtTitle: '➕ إضافة دين جديد للزبون',
-      modalCustInfo: (name, remUsd, remLbp) => `الزبون: ${name} | متبقي: ${remUsd} | ${remLbp}`,
+      modalCustInfo: function(name, remUsd, remLbp) { return 'الزبون: ' + name + ' | متبقي: ' + remUsd + ' | ' + remLbp; },
       modalCurrLabel: 'العملة:',
       modalAmtLabel: 'المبلغ:',
       modalAmtPh: 'أدخل المبلغ',
@@ -353,6 +430,22 @@
       editNotesLabel: 'ملاحظات البطاقة:',
       editSaveBtn: 'حفظ التعديل',
       fillNamePhone: 'الرجاء إدخال الاسم ورقم التليفون',
+      emailSettingsTitle: '📧 إعدادات الباك أب التلقائي للإيميل',
+      emailSettingsDesc: 'اختياري بالكامل: يمكنك تغيير الإيميل أو إيقاف الإرسال التلقائي بأي وقت عند الحفظ.',
+      autoEmailLabel: 'تفعيل الرفع التلقائي على الإيميل عند كل حفظ',
+      emailAddrLabel: 'البريد الإلكتروني المستلم:',
+      ejsPublicKeyLabel: 'EmailJS Public Key:',
+      ejsServiceIdLabel: 'EmailJS Service ID:',
+      ejsTemplateIdLabel: 'EmailJS Template ID:',
+      sendNowBtn: '📤 إرسال الآن',
+      emailSaveBtn: 'حفظ الإعدادات',
+      invalidEmail: 'الرجاء إدخال بريد إلكتروني صحيح',
+      missingKeysMsg: 'يرجى تعبئة Public Key و Service ID و Template ID من EmailJS للإرسال المباشر.',
+      settingsSavedMsg: 'تم حفظ إعدادات الإيميل بنجاح.',
+      sendingNowMsg: 'جاري الإرسال...',
+      sentSuccessMsg: 'تم إرسال النسخة الاحتياطية للإيميل بنجاح!',
+      sentErrorMsg: 'تعذر الإرسال، تأكد من مفاتيح EmailJS والاتصال بالإنترنت.',
+      emailSubject: 'باك أب تلقائي - سجل الديون والأرشيف',
       lockTitle: '🔒 التطبيق مقفل',
       lockDesc: 'أدخل كلمة المرور لفتح سجل الديون',
       unlockPh: 'كلمة المرور',
@@ -380,6 +473,15 @@
       passBtn: '🔒 Password',
       printBtn: '🖨️ Print / PDF',
       exportBtn: '💾 Backup',
+      emailSettingsBtn: '📧 Email Settings',
+      syncPrefix: 'Email Backup Status:',
+      syncConfigQuickBtn: '⚙️ Edit Email',
+      syncDisabled: 'Disabled (Optional)',
+      syncPending: 'Pending email upload...',
+      syncSending: 'Uploading backup to email...',
+      syncSuccessPrefix: 'Sent to email: ',
+      syncError: 'Email upload failed (check settings & connection)',
+      syncMissingKeys: 'EmailJS keys incomplete',
       importBtn: '📂 Restore',
       statDebtLabel: 'Total Recorded Debt',
       statPaidLabel: 'Total Collected',
@@ -425,7 +527,7 @@
       defaultPayNote: 'Account payment',
       modalPayTitle: '💵 Record Customer Payment',
       modalDebtTitle: '➕ Add New Debt to Customer',
-      modalCustInfo: (name, remUsd, remLbp) => `Customer: ${name} | Remaining: ${remUsd} | ${remLbp}`,
+      modalCustInfo: function(name, remUsd, remLbp) { return 'Customer: ' + name + ' | Remaining: ' + remUsd + ' | ' + remLbp; },
       modalCurrLabel: 'Currency:',
       modalAmtLabel: 'Amount:',
       modalAmtPh: 'Enter amount',
@@ -441,6 +543,22 @@
       editNotesLabel: 'Profile Notes:',
       editSaveBtn: 'Save Changes',
       fillNamePhone: 'Please enter both name and phone number',
+      emailSettingsTitle: '📧 Auto Email Backup Settings',
+      emailSettingsDesc: 'Completely optional: change the email or disable auto-sync on save anytime.',
+      autoEmailLabel: 'Auto-upload backup to email on every save',
+      emailAddrLabel: 'Recipient Email Address:',
+      ejsPublicKeyLabel: 'EmailJS Public Key:',
+      ejsServiceIdLabel: 'EmailJS Service ID:',
+      ejsTemplateIdLabel: 'EmailJS Template ID:',
+      sendNowBtn: '📤 Send Now',
+      emailSaveBtn: 'Save Settings',
+      invalidEmail: 'Please enter a valid email address',
+      missingKeysMsg: 'Please fill Public Key, Service ID, and Template ID from EmailJS for direct sending.',
+      settingsSavedMsg: 'Email settings saved.',
+      sendingNowMsg: 'Sending...',
+      sentSuccessMsg: 'Backup emailed successfully!',
+      sentErrorMsg: 'Failed to send. Check EmailJS keys and internet.',
+      emailSubject: 'Auto Backup - Debt Ledger & Archive',
       lockTitle: '🔒 App Locked',
       lockDesc: 'Enter your password to open the debt ledger',
       unlockPh: 'Password',
@@ -468,9 +586,46 @@
   function formatMoney(amount, currency) {
     const num = Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
     if (currency === 'LBP') {
-      return `${num} ${t('currLbpShort')}`;
+      return num + ' ' + t('currLbpShort');
     }
-    return `$${num}`;
+    return '$' + num;
+  }
+
+  function handleBackdropClick(event, modalId) {
+    if (event.target && event.target.id === modalId) {
+      closeModal(modalId);
+    }
+  }
+
+  function renderSyncStatus() {
+    const el = document.getElementById('syncStatusText');
+    if (!el) return;
+
+    if (!emailCfg.enabled || !emailCfg.email) {
+      el.style.color = '#64748b';
+      el.innerText = t('syncDisabled');
+      return;
+    }
+
+    if (currentSyncState === 'pending') {
+      el.style.color = 'var(--warning)';
+      el.innerText = t('syncPending') + ' (' + emailCfg.email + ')';
+    } else if (currentSyncState === 'sending') {
+      el.style.color = 'var(--primary-light)';
+      el.innerText = t('syncSending') + ' (' + emailCfg.email + ')';
+    } else if (currentSyncState === 'error') {
+      el.style.color = 'var(--danger)';
+      el.innerText = t('syncError') + ' (' + emailCfg.email + ')';
+    } else if (currentSyncState === 'missing_keys') {
+      el.style.color = 'var(--warning)';
+      el.innerText = t('syncMissingKeys') + ' (' + emailCfg.email + ')';
+    } else if (emailCfg.lastSentAt) {
+      el.style.color = 'var(--success)';
+      el.innerText = t('syncSuccessPrefix') + emailCfg.email + ' • ' + emailCfg.lastSentAt;
+    } else {
+      el.style.color = 'var(--primary)';
+      el.innerText = emailCfg.email;
+    }
   }
 
   function applyLang() {
@@ -484,13 +639,16 @@
     document.getElementById('passBtn').innerText = t('passBtn');
     document.getElementById('printBtn').innerText = t('printBtn');
     document.getElementById('exportBtn').innerText = t('exportBtn');
+    document.getElementById('emailSettingsBtn').innerText = t('emailSettingsBtn');
+    document.getElementById('syncPrefix').innerText = t('syncPrefix');
+    document.getElementById('syncConfigQuickBtn').innerText = t('syncConfigQuickBtn');
     document.getElementById('importBtn').innerText = t('importBtn');
 
     document.getElementById('statDebtLabel').innerText = t('statDebtLabel');
     document.getElementById('statPaidLabel').innerText = t('statPaidLabel');
     document.getElementById('statRemLabel').innerText = t('statRemLabel');
 
-    ['1', '2', '3'].forEach(idx => {
+    ['1', '2', '3'].forEach(function(idx) {
       document.getElementById('usdLabel' + idx).innerText = t('usdLabel');
       document.getElementById('lbpLabel' + idx).innerText = t('lbpLabel');
     });
@@ -528,6 +686,17 @@
     document.getElementById('editCancelBtn').innerText = t('cancel');
     document.getElementById('editSaveBtn').innerText = t('editSaveBtn');
 
+    document.getElementById('emailSettingsTitle').innerText = t('emailSettingsTitle');
+    document.getElementById('emailSettingsDesc').innerText = t('emailSettingsDesc');
+    document.getElementById('autoEmailLabel').innerText = t('autoEmailLabel');
+    document.getElementById('emailAddrLabel').innerText = t('emailAddrLabel');
+    document.getElementById('ejsPublicKeyLabel').innerText = t('ejsPublicKeyLabel');
+    document.getElementById('ejsServiceIdLabel').innerText = t('ejsServiceIdLabel');
+    document.getElementById('ejsTemplateIdLabel').innerText = t('ejsTemplateIdLabel');
+    document.getElementById('sendNowBtn').innerText = t('sendNowBtn');
+    document.getElementById('emailCancelBtn').innerText = t('close');
+    document.getElementById('emailSaveBtn').innerText = t('emailSaveBtn');
+
     document.getElementById('lockTitle').innerText = t('lockTitle');
     document.getElementById('lockDesc').innerText = t('lockDesc');
     document.getElementById('unlockPassInput').placeholder = t('unlockPh');
@@ -540,6 +709,7 @@
     document.getElementById('passCancelBtn').innerText = t('close');
     document.getElementById('passSaveBtn').innerText = t('passSaveBtn');
 
+    renderSyncStatus();
     renderList();
   }
 
@@ -613,12 +783,181 @@
       msgEl.style.color = 'var(--success)';
       msgEl.innerText = t('passRemoved');
     }
-    setTimeout(() => closeModal('passModal'), 700);
+    setTimeout(function() { closeModal('passModal'); }, 700);
+  }
+
+  function saveEmailCfgToStorage() {
+    localStorage.setItem(EMAIL_CFG_KEY, JSON.stringify(emailCfg));
+    renderSyncStatus();
+  }
+
+  function openEmailSettingsModal() {
+    document.getElementById('autoEmailEnabledInput').checked = Boolean(emailCfg.enabled);
+    document.getElementById('backupEmailInput').value = emailCfg.email || '';
+    document.getElementById('ejsPublicKeyInput').value = emailCfg.publicKey || '';
+    document.getElementById('ejsServiceIdInput').value = emailCfg.serviceId || '';
+    document.getElementById('ejsTemplateIdInput').value = emailCfg.templateId || '';
+    document.getElementById('emailSettingsMsg').innerText = '';
+    document.getElementById('emailSettingsModal').classList.add('active');
+  }
+
+  function collectEmailInputs() {
+    return {
+      enabled: document.getElementById('autoEmailEnabledInput').checked,
+      email: document.getElementById('backupEmailInput').value.trim(),
+      publicKey: document.getElementById('ejsPublicKeyInput').value.trim(),
+      serviceId: document.getElementById('ejsServiceIdInput').value.trim(),
+      templateId: document.getElementById('ejsTemplateIdInput').value.trim()
+    };
+  }
+
+  function saveEmailSettings() {
+    const inputData = collectEmailInputs();
+    const msgEl = document.getElementById('emailSettingsMsg');
+
+    if ((inputData.enabled || inputData.email) && (!inputData.email || inputData.email.indexOf('@') === -1)) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = t('invalidEmail');
+      return;
+    }
+
+    emailCfg = Object.assign({}, emailCfg, inputData);
+    saveEmailCfgToStorage();
+
+    msgEl.style.color = 'var(--success)';
+    msgEl.innerText = t('settingsSavedMsg');
+
+    if (emailCfg.enabled && emailCfg.email) {
+      scheduleAutoEmailBackup();
+    }
+  }
+
+  function buildArchiveSummaryText() {
+    let gDebtUsd = 0, gPaidUsd = 0, gRemUsd = 0;
+    let gDebtLbp = 0, gPaidLbp = 0, gRemLbp = 0;
+
+    const lines = customers.map(function(c) {
+      const tTotals = calcCustomerTotals(c);
+      gDebtUsd += tTotals.debtUsd; gPaidUsd += tTotals.paidUsd; gRemUsd += tTotals.remUsd;
+      gDebtLbp += tTotals.debtLbp; gPaidLbp += tTotals.paidLbp; gRemLbp += tTotals.remLbp;
+      return '- ' + c.name + ' (' + c.phone + '): Rem ' + formatMoney(tTotals.remUsd, 'USD') + ' | ' + formatMoney(tTotals.remLbp, 'LBP');
+    });
+
+    return [
+      'Date: ' + new Date().toLocaleString(),
+      'Customers: ' + customers.length,
+      'Total Remaining USD: ' + formatMoney(gRemUsd, 'USD'),
+      'Total Remaining LBP: ' + formatMoney(gRemLbp, 'LBP'),
+      ''
+    ].concat(lines).join('\n');
+  }
+
+  async function pushBackupToEmailJS(cfgOverride) {
+    const cfg = cfgOverride || emailCfg;
+    if (!cfg.email || cfg.email.indexOf('@') === -1) {
+      return { ok: false, reason: 'invalid_email' };
+    }
+    if (!cfg.publicKey || !cfg.serviceId || !cfg.templateId) {
+      currentSyncState = 'missing_keys';
+      renderSyncStatus();
+      return { ok: false, reason: 'missing_keys' };
+    }
+
+    currentSyncState = 'sending';
+    renderSyncStatus();
+
+    const payload = {
+      service_id: cfg.serviceId,
+      template_id: cfg.templateId,
+      user_id: cfg.publicKey,
+      template_params: {
+        to_email: cfg.email,
+        subject: t('emailSubject'),
+        sent_at: new Date().toLocaleString(),
+        summary_text: buildArchiveSummaryText(),
+        json_backup: JSON.stringify(customers, null, 2)
+      }
+    };
+
+    try {
+      const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        currentSyncState = 'error';
+        renderSyncStatus();
+        return { ok: false, reason: 'http_error' };
+      }
+
+      emailCfg.lastSentAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      currentSyncState = 'success';
+      saveEmailCfgToStorage();
+      return { ok: true };
+    } catch (err) {
+      currentSyncState = 'error';
+      renderSyncStatus();
+      return { ok: false, reason: 'network_error' };
+    }
+  }
+
+  function scheduleAutoEmailBackup() {
+    if (!emailCfg.enabled || !emailCfg.email) {
+      currentSyncState = 'idle';
+      renderSyncStatus();
+      return;
+    }
+
+    currentSyncState = 'pending';
+    renderSyncStatus();
+
+    if (autoSyncTimer) {
+      clearTimeout(autoSyncTimer);
+    }
+
+    autoSyncTimer = setTimeout(function() {
+      pushBackupToEmailJS();
+    }, 3000);
+  }
+
+  async function sendManualEmailNow() {
+    const inputData = collectEmailInputs();
+    const msgEl = document.getElementById('emailSettingsMsg');
+
+    if (!inputData.email || inputData.email.indexOf('@') === -1) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = t('invalidEmail');
+      return;
+    }
+
+    emailCfg = Object.assign({}, emailCfg, inputData);
+    saveEmailCfgToStorage();
+
+    if (!inputData.publicKey || !inputData.serviceId || !inputData.templateId) {
+      msgEl.style.color = 'var(--warning)';
+      msgEl.innerText = t('missingKeysMsg');
+      return;
+    }
+
+    msgEl.style.color = 'var(--primary-light)';
+    msgEl.innerText = t('sendingNowMsg');
+
+    const result = await pushBackupToEmailJS(emailCfg);
+    if (result.ok) {
+      msgEl.style.color = 'var(--success)';
+      msgEl.innerText = t('sentSuccessMsg');
+    } else {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.innerText = t('sentErrorMsg');
+    }
   }
 
   function saveData() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(customers));
     renderList();
+    scheduleAutoEmailBackup();
   }
 
   function formatDate(isoStr) {
@@ -636,17 +975,23 @@
     const paid = parseFloat(document.getElementById('cPaid').value) || 0;
     const notes = document.getElementById('cNotes').value.trim();
 
+    if (!name || !phone || debt <= 0) return;
+
     const now = new Date().toISOString();
     const transactions = [
-      { id: Date.now(), type: 'debt', currency, amount: debt, note: notes || t('defaultDebtNote'), date: now }
+      { id: Date.now(), type: 'debt', currency: currency, amount: debt, note: notes || t('defaultDebtNote'), date: now }
     ];
     if (paid > 0) {
-      transactions.push({ id: Date.now() + 1, type: 'payment', currency, amount: paid, note: t('defaultFirstPayNote'), date: now });
+      transactions.push({ id: Date.now() + 1, type: 'payment', currency: currency, amount: paid, note: t('defaultFirstPayNote'), date: now });
     }
 
     customers.unshift({
       id: Date.now().toString(),
-      name, phone, notes, createdAt: now, transactions
+      name: name,
+      phone: phone,
+      notes: notes,
+      createdAt: now,
+      transactions: transactions
     });
     saveData();
     e.target.reset();
@@ -654,7 +999,7 @@
   }
 
   function openEditCustomerModal(customerId) {
-    const c = customers.find(x => x.id === customerId);
+    const c = customers.find(function(x) { return String(x.id) === String(customerId); });
     if (!c) return;
     document.getElementById('editCustomerId').value = c.id;
     document.getElementById('editNameInput').value = c.name;
@@ -674,7 +1019,7 @@
       alert(t('fillNamePhone'));
       return;
     }
-    const c = customers.find(x => x.id === id);
+    const c = customers.find(function(x) { return String(x.id) === String(id); });
     if (!c) return;
     c.name = name;
     c.phone = phone;
@@ -685,29 +1030,29 @@
 
   function calcCustomerTotals(c) {
     let debtUsd = 0, paidUsd = 0, debtLbp = 0, paidLbp = 0;
-    c.transactions.forEach(tr => {
+    (c.transactions || []).forEach(function(tr) {
       const curr = tr.currency || 'USD';
       if (curr === 'LBP') {
-        if (tr.type === 'debt') debtLbp += tr.amount;
-        if (tr.type === 'payment') paidLbp += tr.amount;
+        if (tr.type === 'debt') debtLbp += Number(tr.amount || 0);
+        if (tr.type === 'payment') paidLbp += Number(tr.amount || 0);
       } else {
-        if (tr.type === 'debt') debtUsd += tr.amount;
-        if (tr.type === 'payment') paidUsd += tr.amount;
+        if (tr.type === 'debt') debtUsd += Number(tr.amount || 0);
+        if (tr.type === 'payment') paidUsd += Number(tr.amount || 0);
       }
     });
     const remUsd = debtUsd - paidUsd;
     const remLbp = debtLbp - paidLbp;
     const hasRemaining = remUsd > 0 || remLbp > 0;
-    return { debtUsd, paidUsd, remUsd, debtLbp, paidLbp, remLbp, hasRemaining };
+    return { debtUsd: debtUsd, paidUsd: paidUsd, remUsd: remUsd, debtLbp: debtLbp, paidLbp: paidLbp, remLbp: remLbp, hasRemaining: hasRemaining };
   }
 
   function openModal(customerId, type) {
-    const c = customers.find(x => x.id === customerId);
+    const c = customers.find(function(x) { return String(x.id) === String(customerId); });
     if (!c) return;
     const totals = calcCustomerTotals(c);
     const defaultCurr = totals.remUsd > 0 ? 'USD' : (totals.remLbp > 0 ? 'LBP' : 'USD');
 
-    document.getElementById('modalCustomerId').value = customerId;
+    document.getElementById('modalCustomerId').value = c.id;
     document.getElementById('modalTxType').value = type;
     document.getElementById('modalCurrency').value = defaultCurr;
     document.getElementById('modalAmount').value = '';
@@ -730,7 +1075,8 @@
   }
 
   function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.remove('active');
   }
 
   function submitTransaction() {
@@ -744,14 +1090,14 @@
       alert(t('invalidAmt'));
       return;
     }
-    const c = customers.find(x => x.id === id);
+    const c = customers.find(function(x) { return String(x.id) === String(id); });
     if (!c) return;
 
     c.transactions.push({
       id: Date.now(),
-      type,
-      currency,
-      amount,
+      type: type,
+      currency: currency,
+      amount: amount,
       note: note || (type === 'payment' ? t('defaultPayNote') : t('defaultAddDebtNote')),
       date: new Date().toISOString()
     });
@@ -760,8 +1106,16 @@
   }
 
   function toggleHistory(id) {
-    const el = document.getElementById('hist-' + id);
-    if (el) el.classList.toggle('open');
+    const key = String(id);
+    const el = document.getElementById('hist-' + key);
+    if (!el) return;
+    if (openHistoryIds.has(key)) {
+      openHistoryIds.delete(key);
+      el.classList.remove('open');
+    } else {
+      openHistoryIds.add(key);
+      el.classList.add('open');
+    }
   }
 
   function renderList() {
@@ -772,7 +1126,7 @@
     let gDebtUsd = 0, gPaidUsd = 0, gRemUsd = 0;
     let gDebtLbp = 0, gPaidLbp = 0, gRemLbp = 0;
 
-    customers.forEach(c => {
+    customers.forEach(function(c) {
       const totals = calcCustomerTotals(c);
       gDebtUsd += totals.debtUsd;
       gPaidUsd += totals.paidUsd;
@@ -789,104 +1143,103 @@
     document.getElementById('totalRemUsd').innerText = formatMoney(gRemUsd, 'USD');
     document.getElementById('totalRemLbp').innerText = formatMoney(gRemLbp, 'LBP');
 
-    const filtered = customers.filter(c => {
-      const matchText = c.name.toLowerCase().includes(query) || c.phone.toLowerCase().includes(query);
+    const filtered = customers.filter(function(c) {
+      const matchText = String(c.name || '').toLowerCase().indexOf(query) !== -1 ||
+                        String(c.phone || '').toLowerCase().indexOf(query) !== -1;
       if (!matchText) return false;
-      const { hasRemaining } = calcCustomerTotals(c);
-      if (filter === 'unpaid') return hasRemaining;
-      if (filter === 'settled') return !hasRemaining;
+      const totals = calcCustomerTotals(c);
+      if (filter === 'unpaid') return totals.hasRemaining;
+      if (filter === 'settled') return !totals.hasRemaining;
       return true;
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<p style="text-align:center; color:#64748b;">${t('noRecords')}</p>`;
+      listEl.innerHTML = '<p style="text-align:center; color:#64748b;">' + t('noRecords') + '</p>';
       return;
     }
 
-    listEl.innerHTML = filtered.map(c => {
-      const { debtUsd, paidUsd, remUsd, debtLbp, paidLbp, remLbp, hasRemaining } = calcCustomerTotals(c);
+    listEl.innerHTML = filtered.map(function(c) {
+      const totals = calcCustomerTotals(c);
+      const isHistOpen = openHistoryIds.has(String(c.id));
 
       let badgesHtml = '';
-      if (!hasRemaining) {
-        badgesHtml = `<span class="badge badge-settled">${t('settledBadge')}</span>`;
+      if (!totals.hasRemaining) {
+        badgesHtml = '<span class="badge badge-settled">' + t('settledBadge') + '</span>';
       } else {
-        if (remUsd > 0) badgesHtml += `<span class="badge badge-debt">${t('remBadgePrefix')}${formatMoney(remUsd, 'USD')}</span>`;
-        if (remLbp > 0) badgesHtml += `<span class="badge badge-debt">${t('remBadgePrefix')}${formatMoney(remLbp, 'LBP')}</span>`;
+        if (totals.remUsd > 0) badgesHtml += '<span class="badge badge-debt">' + t('remBadgePrefix') + formatMoney(totals.remUsd, 'USD') + '</span>';
+        if (totals.remLbp > 0) badgesHtml += '<span class="badge badge-debt">' + t('remBadgePrefix') + formatMoney(totals.remLbp, 'LBP') + '</span>';
       }
 
-      const rows = c.transactions.map(tr => {
+      const rows = (c.transactions || []).map(function(tr) {
         const curr = tr.currency || 'USD';
-        return `
-          <tr>
-            <td>${formatDate(tr.date)}</td>
-            <td class="${tr.type === 'debt' ? 'type-add' : 'type-pay'}">
-              ${tr.type === 'debt' ? t('typeDebt') : t('typePay')}
-            </td>
-            <td>${curr === 'LBP' ? t('lbpLabel') : t('usdLabel')}</td>
-            <td><strong>${formatMoney(tr.amount, curr)}</strong></td>
-            <td>${tr.note}</td>
-          </tr>
-        `;
+        return (
+          '<tr>' +
+            '<td>' + formatDate(tr.date) + '</td>' +
+            '<td class="' + (tr.type === 'debt' ? 'type-add' : 'type-pay') + '">' +
+              (tr.type === 'debt' ? t('typeDebt') : t('typePay')) +
+            '</td>' +
+            '<td>' + (curr === 'LBP' ? t('lbpLabel') : t('usdLabel')) + '</td>' +
+            '<td><strong>' + formatMoney(tr.amount, curr) + '</strong></td>' +
+            '<td>' + (tr.note || '') + '</td>' +
+          '</tr>'
+        );
       }).join('');
 
-      return `
-        <div class="customer-item">
-          <div class="customer-header">
-            <div>
-              <strong style="font-size:1.1rem;">${c.name}</strong>
-              <span style="color:#475569; margin-inline-start:8px;">📞 ${c.phone}</span>
-              ${c.notes ? `<div style="font-size:0.85rem; color:#64748b; margin-top:3px;">📝 ${c.notes}</div>` : ''}
-            </div>
-            <div class="badges-wrap">${badgesHtml}</div>
-          </div>
-
-          <div class="amounts">
-            <div>
-              <strong>${t('totalDebt')}</strong>
-              <div>${formatMoney(debtUsd, 'USD')} | ${formatMoney(debtLbp, 'LBP')}</div>
-            </div>
-            <div>
-              <strong style="color:var(--success)">${t('totalPaid')}</strong>
-              <div>${formatMoney(paidUsd, 'USD')} | ${formatMoney(paidLbp, 'LBP')}</div>
-            </div>
-            <div>
-              <strong style="color:${hasRemaining ? 'var(--danger)' : 'var(--success)'}">${t('remBalance')}</strong>
-              <div>${formatMoney(remUsd, 'USD')} | ${formatMoney(remLbp, 'LBP')}</div>
-            </div>
-          </div>
-
-          <div class="actions no-print">
-            <button class="btn-success" onclick="openModal('${c.id}', 'payment')">${t('payBtn')}</button>
-            <button class="btn-danger" onclick="openModal('${c.id}', 'debt')">${t('addDebtBtn')}</button>
-            <button class="btn-warning" onclick="openEditCustomerModal('${c.id}')">${t('editCardBtn')}</button>
-            <button class="btn-outline" onclick="toggleHistory('${c.id}')">${t('historyBtnPrefix')}${c.transactions.length})</button>
-          </div>
-
-          <div class="history-box" id="hist-${c.id}">
-            <strong>${t('historyTitle')}</strong>
-            <table>
-              <thead>
-                <tr>
-                  <th>${t('thDate')}</th>
-                  <th>${t('thType')}</th>
-                  <th>${t('thCurrency')}</th>
-                  <th>${t('thAmount')}</th>
-                  <th>${t('thNote')}</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
+      return (
+        '<div class="customer-item">' +
+          '<div class="customer-header">' +
+            '<div>' +
+              '<strong style="font-size:1.1rem;">' + c.name + '</strong>' +
+              '<span style="color:#475569; margin-inline-start:8px;">📞 ' + c.phone + '</span>' +
+              (c.notes ? '<div style="font-size:0.85rem; color:#64748b; margin-top:3px;">📝 ' + c.notes + '</div>' : '') +
+            '</div>' +
+            '<div class="badges-wrap">' + badgesHtml + '</div>' +
+          '</div>' +
+          '<div class="amounts">' +
+            '<div>' +
+              '<strong>' + t('totalDebt') + '</strong>' +
+              '<div>' + formatMoney(totals.debtUsd, 'USD') + ' | ' + formatMoney(totals.debtLbp, 'LBP') + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<strong style="color:var(--success)">' + t('totalPaid') + '</strong>' +
+              '<div>' + formatMoney(totals.paidUsd, 'USD') + ' | ' + formatMoney(totals.paidLbp, 'LBP') + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<strong style="color:' + (totals.hasRemaining ? 'var(--danger)' : 'var(--success)') + '">' + t('remBalance') + '</strong>' +
+              '<div>' + formatMoney(totals.remUsd, 'USD') + ' | ' + formatMoney(totals.remLbp, 'LBP') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="actions no-print">' +
+            '<button type="button" class="btn-success" onclick="openModal(\'' + c.id + '\', \'payment\')">' + t('payBtn') + '</button>' +
+            '<button type="button" class="btn-danger" onclick="openModal(\'' + c.id + '\', \'debt\')">' + t('addDebtBtn') + '</button>' +
+            '<button type="button" class="btn-warning" onclick="openEditCustomerModal(\'' + c.id + '\')">' + t('editCardBtn') + '</button>' +
+            '<button type="button" class="btn-outline" onclick="toggleHistory(\'' + c.id + '\')">' + t('historyBtnPrefix') + (c.transactions || []).length + ')</button>' +
+          '</div>' +
+          '<div class="history-box' + (isHistOpen ? ' open' : '') + '" id="hist-' + c.id + '">' +
+            '<strong>' + t('historyTitle') + '</strong>' +
+            '<table>' +
+              '<thead>' +
+                '<tr>' +
+                  '<th>' + t('thDate') + '</th>' +
+                  '<th>' + t('thType') + '</th>' +
+                  '<th>' + t('thCurrency') + '</th>' +
+                  '<th>' + t('thAmount') + '</th>' +
+                  '<th>' + t('thNote') + '</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody>' + rows + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>'
+      );
     }).join('');
   }
 
   function exportData() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(customers, null, 2));
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(customers, null, 2));
     const dl = document.createElement('a');
-    dl.setAttribute("href", dataStr);
-    dl.setAttribute("download", "iphone_debt_backup_" + new Date().toISOString().slice(0,10) + ".json");
+    dl.setAttribute('href', dataStr);
+    dl.setAttribute('download', 'iphone_debt_backup_' + new Date().toISOString().slice(0, 10) + '.json');
     document.body.appendChild(dl);
     dl.click();
     dl.remove();
@@ -909,6 +1262,7 @@
       } catch (err) {
         alert(t('readError'));
       }
+      event.target.value = '';
     };
     reader.readAsText(file);
   }
